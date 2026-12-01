@@ -73,7 +73,8 @@ na projektu.
 - integrační větev: milestone/<slug>
 - merge strategie: squash
 - merge do výchozí větve: jen člověk, ledaže prompt, kterým byl aktuální běh
-  spuštěn, obsahoval výslovný souhlas k mergi — pak smí mergnout `open-pr`
+  spuštěn, obsahoval výslovný souhlas k mergi — pak smí mergnout `open-pr` —,
+  nebo člověk merge integračního PR napíše orchestrátoru `run-milestone`
 
 ### Labely
 

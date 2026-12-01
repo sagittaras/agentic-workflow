@@ -77,8 +77,9 @@ effort: high
 #   MCP ho nevidí. Agent takové oblasti proto pracuje bez worktree v hlavním
 #   checkoutu, a tam musí běžet i orchestrátor — nástroj Agent subagentovi jiný
 #   adresář nastavit neumí a skripty pluginu pracují v aktuálním adresáři.
-#   Orchestrátorovi to nevadí: v pracovním stromu checkoutuje jen v krocích 2 a 8,
-#   brány pouští v dočasných worktree. Místo drží issue až do merge, protože
+#   Orchestrátorovi to nevadí: v pracovním stromu checkoutuje jen v krocích 2 a 8
+#   a po merge sériového issue (krok 7), brány pouští v dočasných worktree.
+#   Místo drží issue až do merge, protože
 #   kolo připomínek běží v témž checkoutu a další agent by mu přepnul větev.
 #   Eskalace ho neuvolní: eskalovaný agent nechává rozdělanou práci
 #   necommitnutou v checkoutu a review ve dvou kolech našlo cesty, jak ji další
@@ -95,6 +96,16 @@ effort: high
 #   zapomenout (rozhodnutí uživatele). Kontrola checkoutu a potvrzení člověka
 #   platí i pro issue z nové vlny; čekající sériová issues mají v Hlášení pokyn
 #   a na konci eskalaci, jinak by se běh na nich zasekl (review, kolo 1).
+# - Nálezy běhu vectro-blast M1 (26. 11. 2026, první sériový běh v Unity):
+#   Unity projekt s konfigurací starší než Sériové oblasti by bez detekce v kroku
+#   1 pustil souběžně worktree agenty bez Editoru — zastavil to jen člověk (F3).
+#   Po merge sériového issue zůstával checkout na smazané větvi agenta a
+#   orchestrátor návrat improvizoval osmkrát (F8). Integrační PR mergnul na
+#   pozdější pokyn člověka (D5): souhlas napsaný sem je slovo člověka stejně jako
+#   v kroku 6, přeposílá se jen v open-pr. Připomínky ze zprávy předával dalším
+#   agentům rozšířeným Zadáním (D7) — fungovalo to, tak má Zadání závorku; nese
+#   jen připomínky napsané sem, ty z PR orchestrátor nečte. Věta „Běžíš
+#   v milestone běhu" je pro implement-issue (F7).
 # - Dvě červené brány po sobě u téhož PR → eskalace, jinak by se agent
 #   s orchestrátorem mohl točit donekonečna. Konflikt proti jiné špičce
 #   integrační větve, než byl předchozí, se nepočítá: v běhu M1 (17. 11. 2026)
@@ -231,6 +242,15 @@ větve — GitHub: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/gh/pr-for-issue.sh" -R "
 
 **Dávka.** Zeptej se, kolik issues má běžet souběžně — tolik, kolik PR člověk stačí
 průběžně přezkoumat. Navrhni 3. Hodnota platí, dokud ji člověk nezmění.
+
+**Unity bez Sériových oblastí.** Nemá-li konfigurace podsekci `Sériové oblasti`, hledej
+nástrojem Glob `**/ProjectSettings/ProjectVersion.txt`. Najdeš-li ho, spolu s dávkou se
+zeptej: „Projekt je Unity (<cesta>), ale konfigurace nemá podsekci Sériové oblasti —
+všechna issues by běžela souběžně ve worktree, bez Editoru. Doplníš ji přes
+`/sagittaras:init-workflow`, nebo mám pro tenhle běh vést jako sériové oblasti <oblasti
+z `Labely`>?" Doplnit → skonči před krokem 2. Pro tenhle běh → oblasti, které člověk
+potvrdí, ber po celý běh jako podsekci `Sériové oblasti`; v navázaném běhu se zeptej
+znovu.
 
 **Sériové oblasti.** Má-li konfigurace podsekci `Sériové oblasti`, spusť
 `bash "${CLAUDE_PLUGIN_ROOT}/scripts/main-checkout.sh"` a výstup si drž; kód 2 →
@@ -387,7 +407,7 @@ Platí-li pro PR schválení (níže), mergni. Jinak ohlas, že PR čeká na čl
 | Signál od člověka | Co uděláš |
 | --- | --- |
 | „PR #N má připomínky" | pošli agentovi signál „Připomínky" (`SendMessage`); obsah nečti, agent si ho přečte z PR. Po jeho odpovědi krok 4 |
-| připomínky k PR #N napsané sem | pošli je agentovi doslova signálem „Připomínky ze zprávy"; po jeho odpovědi krok 4 |
+| připomínky k PR #N napsané sem | pošli je agentovi doslova signálem „Připomínky ze zprávy"; po jeho odpovědi krok 4. Připiš je i do závorky s připomínkami v Zadání každého dalšího agenta, ledaže člověk řekne, že platí jen pro tohle PR |
 | odpověď na eskalaci agenta | pošli ji agentovi doslova signálem „Rozhodnutí"; po jeho odpovědi krok 4 |
 | „vyřaď #N" u eskalovaného sériového issue | pošli agentovi signál „Vyřaď"; po jeho odpovědi spusť `main-checkout.sh`: `main_dirty=false` → sériové místo uvolni, issue zůstává eskalované; `main_dirty=true` → místo neuvolni, požádej Hlášením o úklid <main_path> a po další zprávě člověka ověř znovu |
 | „vyřaď #N" u sériového issue s labelem `precedent` | agentovi nic neposílej; `main_dirty=false` → místo uvolni a issue veď jako eskalované; jinak jako řádek výš |
@@ -472,6 +492,18 @@ přehled (párová session, merge člověkem ve forge) vezmi issue z `Closes #N`
 (GitHub: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/gh/pr-read.sh" -R "<owner/repo>" <číslo PR> --body`);
 nevede-li na issue milestonu, nic nezavírej.
 
+U issue sériové oblasti vrať hlavní checkout na integrační větev a smaž lokální větev
+PR. Napřed spusť `main-checkout.sh`; při `main_dirty=false`:
+
+```bash
+git switch <integrační větev> && git pull --ff-only && git branch -D <head větev PR>
+```
+
+`-D`, protože větev po squash merge `-d` odmítne. Při `main_dirty=true` (typicky
+reserializace assetů Editorem) ohlas Hlášením, ať člověk <main_path> uklidí, a návrat
+zopakuj po jeho další zprávě. Dokud checkout nestojí na integrační větvi, další sériové
+issue nespouštěj.
+
 Hned potom:
 
 1. Spusť issues, která merge odblokoval, a doplň uvolněné místo v dávce (krok 3).
@@ -515,7 +547,9 @@ Rozdělaná práce v checkoutu by jinak skončila v integračním PR.
    (výchozí z konfigurace), milestone, hotový název a tělo podle šablony, pokyn, ať
    je znovu neodvozuje, a výslovný souhlas k mergi doslova — jen pokud stál
    v promptu, kterým tenhle běh začal. Ověř v jeho souhrnu přiřazený milestone.
-3. Zůstalo-li PR otevřené, předlož ho člověku a skonči. Před doporučením
+3. Zůstalo-li PR otevřené, předlož ho člověku a skonči. Napíše-li ti pak člověk
+   „mergni PR #<n>" (i jinými slovy) právě k integračnímu PR, mergni ho receptem
+   „Mergni PR" jako v kroku 6, jen bez smazání větve. Před doporučením
    `/sagittaras:close-milestone` (až po merge) se zeptej, jestli přijde další vlna.
 
 ### 9. Eskalace
@@ -566,7 +600,11 @@ má otevřený Editor; větev v něm založ a přepínej jen svou. Než po sign�
 pracovat, přepni se na ni (`git switch <tvoje větev>`). Kompilaci a testy kritérií
 ověř v Editoru přes jeho nástroje (Unity MCP); nemáš-li je, eskaluj — bez Editoru
 testy kritérií nespustíš.]
+[Připomínky člověka k dřívějším PR tohoto běhu. Ber je jako konvence projektu, ne jako
+úkol; týká-li se některá jen svého PR, nevšímej si jí:
+- PR #<n>: <text doslova>]
 
+Běžíš v milestone běhu: bránu potvrdí orchestrátor.
 Příkazy spouštěj v popředí. Po otevření PR skonči. Pokračovat budeš na signál:
 - Připomínky — přečti je z PR; nese-li signál text připomínek, zapracuj i ten.
 - Brána neprošla — oprav uvedené nálezy.
@@ -589,7 +627,7 @@ větvi <head> už existuje: navaž na něj a zpracuj signál.
 <signál ze Signálů pro agenta>
 
 [Zbytek jako v Zadání pro agenta, od sériové závorky (u sériového issue), jinak od
-„Příkazy spouštěj v popředí."]
+závorky s připomínkami (má-li co nést), jinak od „Běžíš v milestone běhu."]
 ```
 
 ### Signály pro agenta
@@ -641,8 +679,8 @@ Eskalace: <co se stalo, co to blokuje> — <otázka>.
 ## Zásady
 
 - **Nepíšeš kód a nesoudíš kvalitu.** Merguješ jen na schválení, které člověk
-  napsal sem: do integrační větve sám (krok 6), do výchozí větve jen `open-pr`
-  se souhlasem v promptu.
+  napsal sem: do integrační větve sám (krok 6), integrační PR přes `open-pr`
+  se souhlasem v promptu, nebo sám na pozdější schválení (krok 8).
 - **Rozhoduje forge a strojový řádek** (`PR:`, `result=`, `event=`, návratový kód), ne próza.
 - **Status není výsledek.** PR, merge i zavřené issue ověř ve forge.
 - **Stav drží tracker, ne tvoje paměť** — proto jde běh přerušit a navázat.

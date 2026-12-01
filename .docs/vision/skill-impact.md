@@ -262,6 +262,28 @@ v hlavním checkoutu otevřeném v Editoru.
 `shared/git-scripts.md` skript `main-checkout.sh` a klíč `isolation=`
 u `agent-model.sh`.
 
+## Nálezy z provozu: běh vectro-blast M1
+
+První běh se sériovou oblastí (Unity, 8 issues, 26. 11. 2026) prošel bez konfliktu,
+ale na několika místech ho podržel člověk nebo improvizace orchestrátoru. Směr
+principů se nemění. Kde se tahle tabulka rozchází s tabulkami výš, platí tahle.
+
+| Skill | Co se mění |
+| --- | --- |
+| `run-milestone` | Bez podsekce Sériové oblasti hledá v kroku 1 Unity projekt (`ProjectSettings/ProjectVersion.txt`); najde-li ho, nabídne doplnění přes `init-workflow`, nebo sériové oblasti jen pro tenhle běh. Po merge sériového issue vrátí hlavní checkout na integrační větev a smaže lokální větev PR; při špinavém checkoutu požádá o úklid a další sériové issue do návratu nespustí. Integrační PR smí mergnout i na schválení, které mu člověk napíše až po předložení. Připomínky napsané orchestrátorovi nese Zadání každého dalšího agenta jako konvence projektu; Zadání říká „Běžíš v milestone běhu: bránu potvrdí orchestrátor." |
+| `implement-issue` | Milestone běh pozná podle té věty v zadání, ne podle nevysvětlené podmínky „bez orchestrátoru" — PR v běhu už netvrdí, že bránu nikdo nepotvrdil. Buňka Test kritéria „ověří člověk" nenese backtick. |
+| `make-commit` | `commit.sh` přeskočí cestu, která není ve worktree ani v indexu (`git rm`, stará cesta po `git mv`), a vypíše `skipped=`; selhané stagování a commit mají kódy 4 a 5, oba znamenají „nepushuj". |
+| `init-workflow` | Věta o merge do výchozí větve připouští i schválení integračního PR napsané orchestrátoru. |
+
+**Skripty.** `criteria-tests.sh` u kritéria se značkou „ověří člověk" buňku Test
+nečte — backtick v popisu ručního ověření vracel `test_not_in_change`.
+`gh/milestone-update.sh` vypisuje počty issues přes GraphQL, bez PR, jako
+`gh/milestone-list.sh`.
+
+Otevřené zůstávají: základ integrační větve mimo výchozí větev (F1), nové
+schválení po posunu hlavy PR mezi bránou a merge (F4) a recept na kompilaci
+a testy přes Unity MCP (F5).
+
 ## Mimo rozsah
 
 Principy 1.x a 2.x se netýkají `create-branch`, `make-commit` (git mechanika

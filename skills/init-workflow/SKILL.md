@@ -153,7 +153,8 @@ Z podsekce **Větvení** je proměnná jedině výchozí větev. Ostatní řádk
 kontrakt a v šabloně nemají hranaté závorky: tvar issue větve `<type>/<popis>`,
 integrační větev `milestone/<slug>`, squash merge a věta, že do výchozí větve
 mergeuje jen člověk, ledaže prompt, kterým byl aktuální běh spuštěn, obsahoval
-výslovný souhlas k mergi. Opiš je doslova a neptej se na ně — `run-milestone`
+výslovný souhlas k mergi, nebo člověk merge integračního PR napíše orchestrátoru
+`run-milestone`. Opiš je doslova a neptej se na ně — `run-milestone`
 i `implement-issue` s nimi počítají jako s daností, takže projektová odchylka
 by se projevila až selháním za běhu.
 
