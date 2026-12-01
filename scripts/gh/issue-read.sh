@@ -2,10 +2,14 @@
 # Přečte issue včetně komentářů. Vypisuje JSON tak, jak ho vrátí gh, aby si
 # volající vytáhl, co potřebuje, bez dalšího kola.
 #
-# Použití: bash scripts/gh/issue-read.sh -R owner/repo <number> [--body]
+# Použití: bash scripts/gh/issue-read.sh -R owner/repo <number> [--body | --jq V]
 #
 # S --body vypíše jen tělo issue jako prostý text, aby šlo rovnou přesměrovat
 # do souboru (třeba pro criteria-tests.sh) bez parsování JSON.
+#
+# --jq <výraz> předá výraz do gh (gh má jq vestavěné), takže pole jde vytáhnout
+# i tam, kde jq ani python nejsou — typicky Windows s Git Bash (běh vectro-blast
+# M1, F10): `--jq '.[] | "(.number) (.state)"'`.
 #
 # Vrácená pole: number, title, body, state, labels, milestone, assignees,
 # author, url, createdAt, updatedAt, comments,
@@ -24,10 +28,12 @@ FIELDS="number,title,body,state,labels,milestone,assignees,author,url,createdAt,
 repo=""
 number=""
 body_only=false
+jq_expr=""
 while [ "$#" -gt 0 ]; do
   case "$1" in
     -R|--repo) require_value "$1" "${2:-}"; repo="$2"; shift 2 ;;
     --body) body_only=true; shift ;;
+    --jq) require_value "$1" "${2:-}"; jq_expr="$2"; shift 2 ;;
     -*) die_usage "unknown_option" "neznámý přepínač $1" ;;
     *)
       if [ -z "$number" ]; then number="$1"; shift
@@ -42,6 +48,8 @@ gh_require
 
 if [ "$body_only" = true ]; then
   gh issue view "$number" -R "$repo" --json body --jq .body
+elif [ -n "$jq_expr" ]; then
+  gh issue view "$number" -R "$repo" --json "$FIELDS" --jq "$jq_expr"
 else
   gh issue view "$number" -R "$repo" --json "$FIELDS"
 fi
