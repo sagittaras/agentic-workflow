@@ -48,14 +48,16 @@ Proti základu porovnává **remote ref**, lokální větev je až náhrada — 
 kopie bývá zastaralá a vydá věrohodně vypadající špatné číslo. Kdo potřebuje
 základ na remotu (PR), čte `base_source`.
 
-### `milestone-branch.sh <slug>`
+### `milestone-branch.sh [--base <větev>] <slug>`
 
-Založí nebo checkoutne integrační větev `milestone/<slug>` z čerstvé výchozí větve
-a nově založenou rovnou publikuje.
+Založí nebo checkoutne integrační větev `milestone/<slug>` z čerstvé výchozí větve,
+s `--base` z čerstvé `origin/<větev>`, a nově založenou rovnou publikuje.
 
-- **Výstup:** `branch=`, `created=true|false`, `base=`, `pushed=true|false|skipped`.
-- **Kódy:** `0` · `2` nejde o git repozitář · `3` remote neodpověděl nebo push neprošel ·
-  `4` pracovní strom není čistý.
+- **Výstup:** `branch=`, `base_branch=`, `created=true|false`, `base=`,
+  `pushed=true|false|skipped`; u nově založené z `--base` i `base_local_ahead=`
+  (commity lokálního základu, které na remotu nejsou a do větve se nedostaly).
+- **Kódy:** `0` · `2` nejde o git repozitář, chybný argument, nebo `--base` není
+  na remotu · `3` remote neodpověděl nebo push neprošel · `4` pracovní strom není čistý.
 
 Když větev na remotu už existuje, **fetchni a checkoutni ji** — nezakládej ji znovu.
 Znovuzaložení by zahodilo práci předchozího běhu, který se přerušil.
@@ -63,13 +65,13 @@ Znovuzaložení by zahodilo práci předchozího běhu, který se přerušil.
 **Publikace není odkladatelná.** Proti větvi, která je jen lokální, nejde otevřít pull
 request — první dávka issues by odvedla práci, kterou nemá kam předat.
 
-### `sync-branch.sh <branch>`
+### `sync-branch.sh [--from <zdroj>] <branch>`
 
-Vmerguje aktuální výchozí větev do zadané větve a pushne.
+Vmerguje aktuální výchozí větev, s `--from` `origin/<zdroj>`, do zadané větve a pushne.
 
 - **Výstup:** `result=up_to_date|fast_forward|merged|conflict`, `conflicts=` (seznam
   souborů, jen u `conflict`).
-- **Kódy:** `0` · `2` chybný nebo chybějící argument, cíl je výchozí větev, nebo
+- **Kódy:** `0` · `2` chybný nebo chybějící argument, cíl je zdrojová větev, nebo
   repozitář/větev neexistuje · `3` remote neodpověděl (fetch nebo push selhal) ·
   `4` nečistý pracovní strom, checkout selhal, nebo se lokální větev rozešla
   s remotem · `5` konflikt.
@@ -189,23 +191,29 @@ Skripty, které jen čtou, vypisují JSON tak, jak ho vrátí `gh`, aby si skill
 co potřebuje, bez dalšího kola. Výjimkou je `milestone-list.sh`, který GraphQL odpověď
 přetvaruje do klíčů REST (viz tabulka).
 
+**JSON čti přepínačem `--jq <výraz>`**, který mají `issue-read.sh`, `issue-list.sh`,
+`pr-list.sh` a `milestone-list.sh`: skript výraz předá do `gh`, které má jq vestavěné.
+Samostatné `jq` ani `python` předpoklad pluginu nejsou — na Windows s Git Bash chybí
+(běh vectro-blast M1, F10). U `milestone-list.sh` se výraz uplatní na každý milestone
+zvlášť, ne na pole.
+
 | Skript | Argumenty |
 | --- | --- |
-| `issue-read.sh` | `<number> [--body]` — s `--body` jen tělo jako text |
-| `issue-list.sh` | `[--milestone M] [--state open\|closed\|all]` — `M` je název i číslo |
+| `issue-read.sh` | `<number> [--body \| --jq V]` — s `--body` jen tělo jako text |
+| `issue-list.sh` | `[--milestone M] [--state open\|closed\|all] [--jq V]` — `M` je název i číslo |
 | `issue-create.sh` | `--title T --body-file F\|- [--milestone M] [--label L]…` |
 | `issue-update.sh` | `<number> [--body-file F\|-] [--state closed\|open] [--milestone <název>] [--add-label L]… [--remove-label L]…` — `--add-label` připne existující label, neexistující gh odmítne; `--remove-label` ho odepne |
 | `issue-comment.sh` | `<number> --body-file F\|-` |
-| `milestone-list.sh` | `[--state open\|closed\|all]` — ploché JSON pole; `open_issues` a `closed_issues` počítají jen issues, bez PR |
+| `milestone-list.sh` | `[--state open\|closed\|all] [--jq V]` — ploché JSON pole; `open_issues` a `closed_issues` počítají jen issues, bez PR |
 | `milestone-create.sh` | `--title T [--description D]` |
-| `milestone-update.sh` | `<number> --state closed` — `open_issues` a `closed_issues` počítají jen issues, bez PR, jako u `milestone-list.sh` |
+| `milestone-update.sh` | `<number> [--state closed\|open] [--description-file F\|-]` — popis se přepisuje celý; `open_issues` a `closed_issues` počítají jen issues, bez PR, jako u `milestone-list.sh` |
 | `label-list.sh` | — |
 | `label-create.sh` | `--name N --color C [--description D]` |
 | `pr-create.sh` | `--base B --head H --title T --body-file F\|-` |
 | `pr-read.sh` | `<number> [--body]` — s `--body` jen tělo jako text |
 | `pr-reviews.sh` | `<number>` — sekce `[reviews]`, `[line_comments]`, `[comments]`: všechny připomínky na jedno volání |
 | `pr-update.sh` | `<number> --body-file F\|-` — nahradí celé tělo PR |
-| `pr-list.sh` | `[--milestone M] [--state open\|closed\|all]` — `M` je název i číslo; neexistující číslo skončí chybou, ne prázdným polem |
+| `pr-list.sh` | `[--milestone M] [--state open\|closed\|all] [--jq V]` — `M` je název i číslo; neexistující číslo skončí chybou, ne prázdným polem |
 | `pr-for-issue.sh` | `<issue> [--base B] [--state open\|closed\|all]` — PR s `Closes #<issue>` v těle, i do integrační větve |
 | `pr-for-branch.sh` | `<head> [--base B] [--state open\|closed\|all]` — PR z head větve tohoto repozitáře, přesná shoda názvu, bez forků |
 | `pr-set-milestone.sh` | `<number> --milestone M` |

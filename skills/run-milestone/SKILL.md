@@ -106,6 +106,18 @@ effort: high
 #   agentům rozšířeným Zadáním (D7) — fungovalo to, tak má Zadání závorku; nese
 #   jen připomínky napsané sem, ty z PR orchestrátor nečte. Věta „Běžíš
 #   v milestone běhu" je pro implement-issue (F7).
+# - Základ integrace (vectro-blast M1, F1; rozhodnutí uživatele 1. 12. 2026):
+#   milestone nad dlouhožijící feature větví s vlastním PR do výchozí větve.
+#   Doslovný postup by založil integraci z výchozí větve a integrační PR by do
+#   ní táhlo celou nezmergovanou feature větev. Základ je volba běhu, ne
+#   projektu, proto ne v konfiguraci; drží ho řádek Základ v popisu milestonu,
+#   protože stav drží tracker a navázaný běh i close-milestone ho musí znát.
+# - Posunutá hlava PR před merge (vectro-blast M1, F4; rozhodnutí uživatele):
+#   reused=false merge pustil bez testů kritérií a nad hlavou, kterou člověk
+#   neviděl — tehdy commit člověka, stejnou cestou by ale prošel i commit
+#   agenta po schválení. Proto brána znovu a nové schválení s výpisem commitů.
+#   Kola, která orchestrátor sám vede (oprava konfliktu), končí novou zelenou
+#   branou s novým pr_sha, takže je pravidlo nezasáhne.
 # - Dvě červené brány po sobě u téhož PR → eskalace, jinak by se agent
 #   s orchestrátorem mohl točit donekonečna. Konflikt proti jiné špičce
 #   integrační větve, než byl předchozí, se nepočítá: v běhu M1 (17. 11. 2026)
@@ -155,6 +167,7 @@ allowed-tools:
   - Skill
   - AskUserQuestion
   - mcp__gitea__milestone_read
+  - mcp__gitea__milestone_write
   - mcp__gitea__issue_read
   - mcp__gitea__issue_write
   - mcp__gitea__list_issues
@@ -164,7 +177,7 @@ allowed-tools:
   - mcp__gitea__list_pull_requests
 # Výčet mcp__gitea__* odpovídá řádku „Orchestruje celý milestone" ve sdílených
 # receptech; pull_request_write nese merge, pull_request_review_write komentář
-# s výsledkem brány.
+# s výsledkem brány, milestone_write řádek Základ v popisu milestonu.
 # Chybějící Write/Edit je hranice: orchestrátor nemá jak začít opravovat cizí
 # PR. Těla pro criteria-tests.sh vznikají přesměrováním výstupu skriptů, na
 # Gitea heredocem v Bash.
@@ -216,6 +229,15 @@ milestone" a k nim `SendMessage`. GitHub → `ToolSearch` jen na `SendMessage`, 
 kód 7 ohlas hned. `-R owner/repo` patří do každého `gh` volání.
 
 **Milestone** urči ze zadání. Sedí na víc otevřených milestonů nebo na žádný → zeptej se.
+
+**Základ integrace** je větev, ze které integrační větev vzniká, se kterou se v závěru
+srovná a do které míří integrační PR. Platí první zdroj, který ho má:
+
+1. zadání běhu („milestone nad <větev>", „integrační PR do <větev>");
+2. řádek `Základ: <větev>` v popisu milestonu (`description` z výpisu milestonů);
+3. výchozí větev ze sekce `Větvení`.
+
+Rozchází-li se zadání s řádkem v popisu, zeptej se, který platí.
 
 **Issues.** Vypiš všechna issues milestonu, otevřená i zavřená. GitHub:
 `bash "${CLAUDE_PLUGIN_ROOT}/scripts/gh/issue-list.sh" -R "<owner/repo>" --milestone "<název>" --state all`.
@@ -293,11 +315,21 @@ Slug odvoď z názvu milestonu vždy stejně: malá písmena, bez diakritiky, ka
 mimo `a-z0-9` → pomlčka, opakované pomlčky slouč, krajní ořízni. Existuje-li už větev
 `milestone/*` k tomuhle milestonu, použij ji.
 
+Je-li základ integrace jiný než výchozí větev, přidej `--base <základ>`:
+
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/milestone-branch.sh" <slug>
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/milestone-branch.sh" [--base <základ>] <slug>
 ```
 
 `created=false` → navazuješ na přerušený běh. Kód 2, 3 nebo 4 → eskaluj.
+`base_local_ahead=` nad nulou ohlas Hlášením: lokální základ má commity, které na
+remotu nejsou a v integraci chybí; dostanou se do ní v závěru, pushne-li je člověk.
+
+Je-li základ jiný než výchozí větev a popis milestonu nemá jeho řádek `Základ:`,
+připiš ho na konec popisu, ať ho najde navázaný běh i close-milestone. GitHub — celý
+nový popis heredocem s ukončovačem v uvozovkách:
+`bash "${CLAUDE_PLUGIN_ROOT}/scripts/gh/milestone-update.sh" -R "<owner/repo>" <číslo> --description-file -`,
+Gitea: recept „Přepiš popis milestonu".
 
 ### 3. Spuštění issues
 
@@ -398,6 +430,8 @@ z řádku `dir=` piš v dalších voláních doslova a adresář pak smaž.
 | kód 2, 3, 4 nebo 7 | eskaluj — vadné issue, výpadek nebo nezapsaný výsledek, ne chyba agenta |
 
 `check=skipped` znamená, že pro oblast není ověřovací příkaz: uveď to v hlášení.
+U sériové oblasti k tomu připoj řádek `Ověření:` ze zprávy agenta doslova — jiný
+doklad o kompilaci a testech člověk nedostane.
 
 ### 6. Předání člověku a merge
 
@@ -423,7 +457,8 @@ Schválení smí jmenovat číslo issue místo PR („34 může být zmergované
 na právě jedno PR v přehledu, které prošlo branou; jinak se zeptej, které PR myslí.
 Schválení předem („až projde, mergni") uplatni, jakmile brána poprvé projde.
 Schválení, které přišlo po zelené bráně, přežije jen kola s opravou konfliktu
-(kód 5); po kódu 1 nebo 6 jde PR ke schválení znovu. Jmenuje-li schválení jiný cíl
+(kód 5); po kódu 1 nebo 6, a když se hlava PR pohnula mimo kolo, které jsi vedl
+(Merge níže), jde PR ke schválení znovu. Jmenuje-li schválení jiný cíl
 než integrační větev („pošli na main"), zeptej se — merguješ jen do integrační větve.
 
 Schválení agentovi nepřeposílej: zprávu od orchestrátoru klasifikátor auto mode
@@ -466,6 +501,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/integration-gate.sh" <head větev PR> <integ
 
 | Brána | Co uděláš |
 | --- | --- |
+| kód 0, `pr_sha=` se liší od `<pr_sha>` ze zelené brány | nemerguj — schválení platilo jiné hlavě. Vypiš nové commity (`git log --oneline <pr_sha>..<nové pr_sha>`), PR veď krokem 5 a po zelené bráně ho předlož ke schválení znovu i s tím výpisem |
 | kód 0 | mergni |
 | kód 5 nebo 6 | nemerguj; pošli agentovi signál „Brána neprošla", po jeho odpovědi krok 4 |
 | kód 2 nebo 3 | eskaluj |
@@ -541,10 +577,10 @@ Rozdělaná práce v checkoutu by jinak skončila v integračním PR.
 
 ### 8. Závěr
 
-1. `bash "${CLAUDE_PLUGIN_ROOT}/scripts/sync-branch.sh" <integrační větev>`; kód 5 →
-   eskaluj, kódy 2–4 → eskaluj.
+1. `bash "${CLAUDE_PLUGIN_ROOT}/scripts/sync-branch.sh" [--from <základ>] <integrační větev>`
+   — `--from` jen u základu jiného než výchozí větev; kód 5 → eskaluj, kódy 2–4 → eskaluj.
 2. Integrační PR založ skillem `sagittaras:open-pr`. Předej mu základní větev
-   (výchozí z konfigurace), milestone, hotový název a tělo podle šablony, pokyn, ať
+   (základ integrace z kroku 1), milestone, hotový název a tělo podle šablony, pokyn, ať
    je znovu neodvozuje, a výslovný souhlas k mergi doslova — jen pokud stál
    v promptu, kterým tenhle běh začal. Ověř v jeho souhrnu přiřazený milestone.
 3. Zůstalo-li PR otevřené, předlož ho člověku a skonči. Napíše-li ti pak člověk
@@ -596,10 +632,11 @@ sagittaras:implement-issue, se základní větví <integrační větev>. Issue p
 do milestonu „<název>"; kód přezkoumává člověk a na jeho schválení PR merguje
 orchestrátor run-milestone. Kritéria, Reference a závislosti jsou v těle issue.
 [Sériová oblast: Pracuješ bez worktree, přímo v hlavním checkoutu <main_path>, který
-má otevřený Editor; větev v něm založ a přepínej jen svou. Než po signálu začneš
-pracovat, přepni se na ni (`git switch <tvoje větev>`). Kompilaci a testy kritérií
-ověř v Editoru přes jeho nástroje (Unity MCP); nemáš-li je, eskaluj — bez Editoru
-testy kritérií nespustíš.]
+má otevřený Editor; větev v něm založ a přepínej jen svou, a to dřív, než sáhneš na
+první soubor. Než po signálu začneš pracovat, přepni se na ni (`git switch <tvoje
+větev>`). Kompilaci a testy kritérií ověř v Editoru přes jeho nástroje (Unity MCP)
+podle `shared/unity-editor.md`; nemáš-li je, eskaluj — bez Editoru testy kritérií
+nespustíš.]
 [Připomínky člověka k dřívějším PR tohoto běhu. Ber je jako konvence projektu, ne jako
 úkol; týká-li se některá jen svého PR, nevšímej si jí:
 - PR #<n>: <text doslova>]
@@ -668,6 +705,7 @@ Spuštěno: #A (sonnet × high), #B (backend-engineer, opus × xhigh), #C (sonne
 #E čeká: sériová issues pustím jen z hlavního checkoutu otevřeného v Editoru. [Běžím ve worktree: až doběhne zbytek, ukonči běh a navaž ho z <main_path>.] [Nepotvrdil jsi to: až budeš mít <main_path> otevřený v Editoru, napiš „pusť sériová".] [V <main_path> jsou necommitnuté změny: ukliď je a napiš mi.]
 #F zakládá precedent v sériové oblasti — párovou session veď v <main_path> (Editor), PR směř do <integrační větev> s „Closes #F" v těle; jiné sériové issue do jeho merge nespustím. Až ho mergneš, napiš mi „#F hotové".
 #A: PR #<n> prošlo bránou — čeká na tebe; připomínky piš sem nebo do PR, schválíš-li ho, napiš „mergni PR #<n>".
+#A: PR #<n> má po tvém schválení nové commity (<výpis>) — brána prošla znovu; nemergoval jsem, schval ho prosím znovu.
    [Gitea: … připomínky piš sem, nebo do PR a pak mi napiš „PR #<n> má připomínky"; …]
 #A: brána neprošla (<důvod>) — vráceno agentovi.
 #A: zmergováno, issue zavřené; odblokováno #C.

@@ -1,16 +1,21 @@
 #!/usr/bin/env bash
-# Vmerguje čerstvou výchozí větev do zadané větve a pushne ji.
+# Vmerguje čerstvou výchozí větev (nebo větev z --from) do zadané větve a pushne ji.
 # Výstup je key=value na stdout.
 #
 # Použití:
 #   bash scripts/sync-branch.sh <branch>
 #   bash scripts/sync-branch.sh --no-push <branch>   # jen merge, bez pushe
+#   bash scripts/sync-branch.sh [--no-push] --from <zdroj> <branch>
+#
+# --from mergeuje origin/<zdroj> místo výchozí větve — integrační větev milestonu
+# nad feature větví se srovnává se svým základem, ne s výchozí větví (běh
+# vectro-blast M1, F1).
 #
 # Skript končí na zadané větvi — merge se nedá udělat odjinud. Konflikt
 # neřeší: merge abortuje, vypíše kolidující soubory a skončí kódem 5.
 # Historie se jen rozrůstá, nikdy nepřepisuje: žádný rebase, žádný force.
 #
-# result=up_to_date  větev už výchozí obsahuje, nic se nemerguje
+# result=up_to_date  větev už zdroj obsahuje, nic se nemerguje
 # result=fast_forward  větev byla jen pozadu, posunula se bez merge commitu
 # result=merged  vznikl merge commit
 # result=conflict  merge abortován, viz conflicts= a sekci [conflicts]
@@ -28,15 +33,34 @@ root="$(git rev-parse --show-toplevel 2>/dev/null)" || {
 cd "$root"
 
 do_push=true
-if [ "${1:-}" = "--no-push" ]; then
-  do_push=false
-  shift
-fi
-
-branch="${1:-}"
+source_branch=""
+branch=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --no-push) do_push=false; shift ;;
+    --from)
+      if [ -z "${2:-}" ]; then
+        echo "error=missing_value" >&2
+        echo "hint=--from čeká název větve" >&2
+        exit 2
+      fi
+      source_branch="$2"; shift 2 ;;
+    -*)
+      echo "error=unknown_option" >&2
+      echo "hint=použití: sync-branch.sh [--no-push] [--from <zdroj>] <branch>" >&2
+      exit 2 ;;
+    *)
+      if [ -n "$branch" ]; then
+        echo "error=unexpected_argument" >&2
+        echo "hint=přebývá argument '$1'" >&2
+        exit 2
+      fi
+      branch="$1"; shift ;;
+  esac
+done
 if [ -z "$branch" ]; then
   echo "error=missing_branch" >&2
-  echo "hint=použití: sync-branch.sh [--no-push] <branch>" >&2
+  echo "hint=použití: sync-branch.sh [--no-push] [--from <zdroj>] <branch>" >&2
   exit 2
 fi
 echo "branch=$branch"
@@ -61,10 +85,12 @@ if [ -z "$default_branch" ]; then
   exit 3
 fi
 echo "default_branch=$default_branch"
+[ -n "$source_branch" ] || source_branch="$default_branch"
+echo "source_branch=$source_branch"
 
-if [ "$branch" = "$default_branch" ]; then
-  echo "error=target_is_default_branch" >&2
-  echo "hint=výchozí větev se sama do sebe nemerguje; zkontroluj argument" >&2
+if [ "$branch" = "$source_branch" ]; then
+  echo "error=target_is_source_branch" >&2
+  echo "hint=větev se sama do sebe nemerguje; zkontroluj argument" >&2
   exit 2
 fi
 
@@ -74,12 +100,13 @@ if git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
   exists_remote=true
 fi
 
-fetch_refs=("$default_branch")
+fetch_refs=("$source_branch")
 if $exists_remote; then
   fetch_refs+=("$branch")
 fi
 if ! git fetch origin "${fetch_refs[@]}" --quiet; then
   echo "error=fetch_failed" >&2
+  echo "hint=nejde stáhnout '$source_branch' nebo '$branch' z remotu" >&2
   exit 3
 fi
 
@@ -113,15 +140,15 @@ else
 fi
 
 # --- merge ---------------------------------------------------------------
-behind="$(git rev-list --count "HEAD..origin/$default_branch")"
-ahead="$(git rev-list --count "origin/$default_branch..HEAD")"
+behind="$(git rev-list --count "HEAD..origin/$source_branch")"
+ahead="$(git rev-list --count "origin/$source_branch..HEAD")"
 echo "behind=$behind"
 echo "ahead=$ahead"
 
 if [ "$behind" -eq 0 ]; then
   result="up_to_date"
 else
-  if merge_err="$(git merge --no-edit "origin/$default_branch" 2>&1)"; then
+  if merge_err="$(git merge --no-edit "origin/$source_branch" 2>&1)"; then
     if [ "$ahead" -eq 0 ]; then
       result="fast_forward"
     else

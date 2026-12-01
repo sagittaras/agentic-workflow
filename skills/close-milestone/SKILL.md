@@ -201,7 +201,8 @@ pole se liší podle forge a jiné pole na tohle rozhodnutí nepoužívej:
 milestone bez integrace.** Stejně vypadá i milestone dokončený dřív, než tohle
 přiřazování vzniklo. Zopakuj tedy tentýž recept **bez filtru na milestone**
 (stav dál `all`) a vyber z výpisu PR, jehož cílová větev je výchozí větev
-z konfigurace a zároveň platí aspoň jedno:
+z konfigurace — nese-li popis milestonu řádek `Základ: <větev>`, pak ta větev — a zároveň
+platí aspoň jedno:
 
 - jeho zdrojová větev je `milestone/<slug>` daného milestonu, nebo
 - jeho název obsahuje název milestonu.
@@ -269,7 +270,7 @@ Nezavírám: integrační PR #<n> <je otevřené | nemá merge> — <url>.
 
 ```
 Nezavírám: integrační PR se nepodařilo dohledat. Hledáno podle vazby na milestone
-a mezi PR do <výchozí větev> podle větve `milestone/<slug>` a názvu.
+a mezi PR do <výchozí větev nebo základ z popisu milestonu> podle větve `milestone/<slug>` a názvu.
 <Nalezený kandidát #<n> a podle čeho, nebo „žádný kandidát".>
 ```
 
