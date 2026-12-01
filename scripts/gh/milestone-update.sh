@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
-# Zavře nebo znovu otevře milestone. Výstup je key=value na stdout.
+# Zavře nebo znovu otevře milestone, případně přepíše jeho popis. Výstup je
+# key=value na stdout.
 #
 # Použití:
-#   bash scripts/gh/milestone-update.sh -R owner/repo <number> --state closed|open
+#   bash scripts/gh/milestone-update.sh -R owner/repo <number> \
+#     [--state closed|open] [--description-file F|-]
+#
+# Popis jde souborem nebo stdin: run-milestone k existujícímu textu připisuje
+# řádek `Základ: <větev>` a popis se přepisuje celý.
 #
 # <number> je číslo milestonu z milestone-list.sh nebo milestone-create.sh,
 # ne jeho název. Zavření milestonu neuzavírá jeho issues; skript nic
@@ -22,10 +27,12 @@ set -euo pipefail
 repo=""
 number=""
 state=""
+desc_file=""
 while [ "$#" -gt 0 ]; do
   case "$1" in
     -R|--repo) require_value "$1" "${2:-}"; repo="$2"; shift 2 ;;
     --state) require_value "$1" "${2:-}"; state="$2"; shift 2 ;;
+    --description-file) require_value "$1" "${2:-}"; desc_file="$2"; shift 2 ;;
     -*) die_usage "unknown_option" "neznámý přepínač $1" ;;
     *)
       if [ -z "$number" ]; then number="$1"; shift
@@ -36,13 +43,23 @@ done
 
 require_repo "$repo"
 require_number "$number"
-case "$state" in
-  closed|open) : ;;
-  *) die_usage "invalid_state" "--state je closed nebo open; dostal '${state:-}'" ;;
-esac
+if [ -z "$state" ] && [ -z "$desc_file" ]; then
+  die_usage "nothing_to_update" "zadej --state nebo --description-file"
+fi
+args=()
+if [ -n "$state" ]; then
+  case "$state" in
+    closed|open) args+=(-f "state=$state") ;;
+    *) die_usage "invalid_state" "--state je closed nebo open; dostal '$state'" ;;
+  esac
+fi
+if [ -n "$desc_file" ]; then
+  require_body_file "$desc_file"
+  args+=(-F "description=@$BODY_FILE")
+fi
 gh_require
 
-gh api --method PATCH "repos/$repo/milestones/$number" -f "state=$state" \
+gh api --method PATCH "repos/$repo/milestones/$number" "${args[@]}" \
   --jq '"number=\(.number)\nstate=\(.state)\nurl=\(.html_url)"'
 
 query='query($owner: String!, $name: String!, $number: Int!) {

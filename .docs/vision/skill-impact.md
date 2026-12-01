@@ -280,9 +280,24 @@ nečte — backtick v popisu ručního ověření vracel `test_not_in_change`.
 `gh/milestone-update.sh` vypisuje počty issues přes GraphQL, bez PR, jako
 `gh/milestone-list.sh`.
 
-Otevřené zůstávají: základ integrační větve mimo výchozí větev (F1), nové
-schválení po posunu hlavy PR mezi bránou a merge (F4) a recept na kompilaci
-a testy přes Unity MCP (F5).
+**Druhá várka** (rozhodnutí uživatele 1. 12. 2026):
+
+| Skill | Co se mění |
+| --- | --- |
+| `run-milestone` | Základ integrace — větev, ze které integrační větev vzniká, se kterou se v závěru srovná a do které míří integrační PR — bere ze zadání běhu, z řádku `Základ: <větev>` v popisu milestonu, jinak je to výchozí větev. Jiný než výchozí zapíše do popisu milestonu, aby ho znal navázaný běh i `close-milestone`; konfigurace ho nenese, je to volba milestonu, ne projektu. Pohnula-li se hlava PR od zelené brány mimo kolo, které orchestrátor vedl, nemerguje: PR jde znovu branou před review a ke schválení s výpisem nových commitů. Hlášení po bráně sériové oblasti nese řádek `Ověření:` od agenta. Sériová závorka Zadání odkazuje na recept pro Editor a žádá založit větev před první změnou souboru. |
+| `implement-issue` | V Unity Editoru kompiluje a testuje podle `shared/unity-editor.md`; na kompilaci a výsledek testů čeká voláním v popředí, které recept předepisuje, a před koncem kola ukončí vše na pozadí. Řádek `Ověření:` nese u Editoru výsledek testů doslova. |
+| `close-milestone` | Integrační PR hledá v záložním postupu i mezi PR do základu z popisu milestonu. |
+
+**Skripty a kontrakt.** `milestone-branch.sh --base <větev>` zakládá integrační
+větev z jiného základu (`base_local_ahead=` hlásí commity lokálního základu, které
+na remotu nejsou), `sync-branch.sh --from <větev>` srovnává se základem místo
+výchozí větve a `gh/milestone-update.sh --description-file` přepisuje popis
+milestonu; `shared/forge-recipes.md` dostává recept „Přepiš popis milestonu"
+a `milestone_write` v roli orchestrátoru. `gh/issue-read.sh`, `gh/issue-list.sh`,
+`gh/pr-list.sh` a `gh/milestone-list.sh` mají `--jq` — jq vestavěné v `gh`, takže
+`jq` ani `python` předpoklad nejsou. Nový `shared/unity-editor.md` je recept na
+kompilaci a Edit Mode testy přes Unity MCP vytažený z transkriptů běhu; kroky, které
+nikdo nepoužil, nese jako odvozené.
 
 ## Mimo rozsah
 

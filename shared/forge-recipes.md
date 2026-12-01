@@ -23,7 +23,7 @@ toho, co skill dělá — ne po jednom, každé volání je kolo navíc:
 | Jen čte a komentuje | `select:mcp__gitea__issue_read,mcp__gitea__issue_write,mcp__gitea__list_issues,mcp__gitea__milestone_read` |
 | Sahá jen na labely | `select:mcp__gitea__label_read,mcp__gitea__label_write` |
 | Pracuje s PR | `select:mcp__gitea__pull_request_read,mcp__gitea__pull_request_write,mcp__gitea__list_pull_requests,mcp__gitea__pull_request_review_write` |
-| Orchestruje celý milestone | `select:mcp__gitea__milestone_read,mcp__gitea__issue_read,mcp__gitea__issue_write,mcp__gitea__list_issues,mcp__gitea__pull_request_read,mcp__gitea__pull_request_write,mcp__gitea__pull_request_review_write,mcp__gitea__list_pull_requests` |
+| Orchestruje celý milestone | `select:mcp__gitea__milestone_read,mcp__gitea__milestone_write,mcp__gitea__issue_read,mcp__gitea__issue_write,mcp__gitea__list_issues,mcp__gitea__pull_request_read,mcp__gitea__pull_request_write,mcp__gitea__pull_request_review_write,mcp__gitea__list_pull_requests` |
 
 Každé volání Gitea MCP potřebuje `owner` a `repo` ze sekce `Forge` konfigurace.
 
@@ -58,6 +58,7 @@ bash ${CLAUDE_PLUGIN_ROOT}/scripts/gh/issue-read.sh -R owner/repo 42
 | Vypiš milestony | `milestone_read` → `list`, `state` | `gh/milestone-list.sh --state open` |
 | Založ milestone | `milestone_write` → `create`, `title`, `description` | `gh/milestone-create.sh --title T --description D` |
 | Zavři milestone | `milestone_write` → `update`, `id`, `state: "closed"` | `gh/milestone-update.sh <n> --state closed` |
+| Přepiš popis milestonu | `milestone_write` → `update`, `id`, `description` (celý nový text) | `gh/milestone-update.sh <n> --description-file -` |
 | Vypiš labely | `label_read` → `list_repo_labels` | `gh/label-list.sh` |
 | Založ label | `label_write` → `create_repo_label`, `name`, `color`, případně `description` | `gh/label-create.sh --name N --color C [--description D]` |
 | Založ PR | `pull_request_write` → `create`, `base`, `head`, `title`, `body` | `gh/pr-create.sh --base B --head H --title T --body-file F` |

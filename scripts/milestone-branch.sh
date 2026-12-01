@@ -5,25 +5,33 @@
 # Použití:
 #   bash scripts/milestone-branch.sh <slug>
 #   bash scripts/milestone-branch.sh --check <slug>   # jen ověří, nic nemění
+#   bash scripts/milestone-branch.sh [--check] --base <větev> <slug>
 #
 # Když větev na remotu už existuje, skript ji fetchne a checkoutne — nezaloží
 # ji znovu. Znovuzaložení by zahodilo práci předchozího běhu, který se přerušil.
 # Nová větev vzniká z origin/<výchozí větev> po fetchi, ne z aktuální větve,
 # aby nezdědila rozpracované commity a zastaralý stav.
 #
+# --base zakládá novou větev z origin/<větev> místo výchozí — pro milestone nad
+# dlouhožijící feature větví, která má vlastní PR do výchozí (běh vectro-blast
+# M1, F1). Větev musí být na remotu: integrační PR do ní jinak nepůjde otevřít.
+# Má-li lokální <větev> commity, které na remotu nejsou, skript je nepřevezme
+# a vypíše base_local_ahead=<počet> — rozhodne člověk, jestli je napřed pushne.
+# U větve, která už existuje, se --base neuplatní.
+#
 # Nově založenou větev skript rovnou publikuje. Není to pohodlí: dokud
 # milestone/<slug> není na remotu, nelze proti ní otevřít PR, takže by první
 # dávka issues každého milestonu skončila prací bez pull requestu.
 #
-# Klíč base= říká, z čeho větev stojí: origin/<výchozí větev> u nově založené,
+# Klíč base= říká, z čeho větev stojí: origin/<základ> u nově založené,
 # origin/<větev> u té převzaté z remotu, local u té, která už lokálně byla.
 #
 # Klíč pushed= říká, jestli publikování proběhlo (true), nebylo potřeba,
 # protože větev na remotu už byla (false), nebo se nedělalo v režimu --check
 # (skipped).
 #
-# Návratové kódy: 0 = hotovo, 2 = není repozitář nebo chybný argument,
-# 3 = remote neodpověděl nebo push neprošel, 4 = pracovní strom není čistý
+# Návratové kódy: 0 = hotovo, 2 = není repozitář, chybný argument nebo --base
+# není na remotu, 3 = remote neodpověděl nebo push neprošel, 4 = pracovní strom není čistý
 # (nebo checkout blokují rozpracované změny).
 
 set -euo pipefail
@@ -35,15 +43,35 @@ root="$(git rev-parse --show-toplevel 2>/dev/null)" || {
 cd "$root"
 
 check_only=false
-if [ "${1:-}" = "--check" ]; then
-  check_only=true
-  shift
-fi
+base_branch=""
+slug=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --check) check_only=true; shift ;;
+    --base)
+      if [ -z "${2:-}" ]; then
+        echo "error=missing_value" >&2
+        echo "hint=--base čeká název větve" >&2
+        exit 2
+      fi
+      base_branch="$2"; shift 2 ;;
+    -*)
+      echo "error=unknown_option" >&2
+      echo "hint=použití: milestone-branch.sh [--check] [--base <větev>] <slug>" >&2
+      exit 2 ;;
+    *)
+      if [ -n "$slug" ]; then
+        echo "error=unexpected_argument" >&2
+        echo "hint=přebývá argument '$1'" >&2
+        exit 2
+      fi
+      slug="$1"; shift ;;
+  esac
+done
 
-slug="${1:-}"
 if [ -z "$slug" ]; then
   echo "error=missing_slug" >&2
-  echo "hint=použití: milestone-branch.sh [--check] <slug>" >&2
+  echo "hint=použití: milestone-branch.sh [--check] [--base <větev>] <slug>" >&2
   exit 2
 fi
 
@@ -82,6 +110,21 @@ if [ -z "$default_branch" ]; then
 fi
 echo "default_branch=$default_branch"
 
+if [ -z "$base_branch" ]; then
+  base_branch="$default_branch"
+elif [ "$base_branch" != "$default_branch" ]; then
+  rc=0
+  git ls-remote --exit-code --heads origin "$base_branch" >/dev/null 2>&1 || rc=$?
+  case "$rc" in
+    0) : ;;
+    2) echo "error=base_not_on_remote" >&2
+       echo "hint=základ '$base_branch' na remotu není; integrační PR do něj nepůjde otevřít — napřed ho publikuj" >&2
+       exit 2 ;;
+    *) echo "error=remote_unreachable" >&2; exit 3 ;;
+  esac
+fi
+echo "base_branch=$base_branch"
+
 # --- kde větev už je -----------------------------------------------------
 exists_local=false
 if git show-ref --verify --quiet "refs/heads/$branch"; then
@@ -101,7 +144,7 @@ if $exists_remote; then
 elif $exists_local; then
   base_desc="local"
 else
-  base_desc="origin/$default_branch"
+  base_desc="origin/$base_branch"
 fi
 
 if $check_only; then
@@ -114,6 +157,7 @@ fi
 
 # --- fetch ---------------------------------------------------------------
 fetch_refs=("$default_branch")
+[ "$base_branch" != "$default_branch" ] && fetch_refs+=("$base_branch")
 if $exists_remote; then
   fetch_refs+=("$branch")
 fi
@@ -147,12 +191,15 @@ elif $exists_remote; then
   fi
   created=false
 else
-  if ! git checkout --quiet -b "$branch" --no-track "origin/$default_branch"; then
+  if ! git checkout --quiet -b "$branch" --no-track "origin/$base_branch"; then
     echo "error=checkout_blocked" >&2
-    echo "hint=založení větve selhalo; nejspíš kolidují untracked soubory s obsahem origin/$default_branch" >&2
+    echo "hint=založení větve selhalo; nejspíš kolidují untracked soubory s obsahem origin/$base_branch" >&2
     exit 4
   fi
   created=true
+  if git show-ref --verify --quiet "refs/heads/$base_branch"; then
+    echo "base_local_ahead=$(git rev-list --count "origin/$base_branch..refs/heads/$base_branch")"
+  fi
 fi
 
 echo "created=$created"

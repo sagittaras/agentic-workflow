@@ -36,6 +36,13 @@ effort: xhigh
 # Milestone běh pozná agent podle doslovné věty v zadání (běh vectro-blast M1,
 # F7): podmínka „bez orchestrátoru" nic nenesla, slovo orchestrátor stálo
 # v zadání jen u merge a 6 z 8 PR dostalo do těla, že bránu nikdo nepotvrdil.
+# Kompilace a testy v Unity (vectro-blast M1, F5): bez receptu si ho všech 8
+# session vymýšlelo a šlo na to nejvíc tokenů běhu (#155 26,7 M, #151 21,7 M
+# čtení cache) — sleep blokovaný, duplicitní Monitory, vlastní spouštěče testů.
+# Recept vytažený z toho, co v transkriptech prošlo, drží shared/unity-editor.md;
+# čekání na soubor s výsledky jedním voláním v popředí není smyčka „na signál".
+# Řádek RUN: v Ověření je jediný doklad o testech, který člověk dostane —
+# brána ve worktree bez Library Unity nespustí (check=skipped).
 # Merge jen na schválení, které člověk napsal přímo do téhle session (issue #70):
 # zprávu jiné session klasifikátor auto mode za schválení nebere a merge
 # zamítne, proto v běhu milestonu merguje orchestrátor.
@@ -80,6 +87,7 @@ konfigurace — při rozporu s tímhle postupem platí ony. Git mechaniku obstar
 | `${CLAUDE_PLUGIN_ROOT}/shared/forge-recipes.md` | Gitea: před prvním sáhnutím na tracker. GitHub: jen pro operaci, kterou tenhle skill nejmenuje skriptem |
 | `${CLAUDE_PLUGIN_ROOT}/shared/git-scripts.md` | jen když skript ze `scripts/` vrátí kód, který tenhle skill nemapuje |
 | `${CLAUDE_PLUGIN_ROOT}/shared/issue-template.md` | v kroku 1, když tělo issue neodpovídá očekávanému tvaru |
+| `${CLAUDE_PLUGIN_ROOT}/shared/unity-editor.md` | v kroku 7, ověřuješ-li kompilaci a testy v Unity Editoru (sériová oblast) |
 | `${CLAUDE_PLUGIN_ROOT}/shared/precedent-test.md` | v kroku 3, než posoudíš, jestli citovaná cesta je precedent k rozšíření |
 | `${CLAUDE_PLUGIN_ROOT}/shared/docs-tree.md` | v kroku 3, jen když `sagittaras:read-docs` nejde spustit |
 
@@ -211,7 +219,10 @@ Mapa, jeden řádek na kritérium; číslo je pořadí v issue, cesta vůči ko�
 ```
 
 Spusť všechny testy z mapy a ověřovací příkaz pro `area:*` label ze sekce
-`Ověřovací příkazy` (stojí-li u oblasti `—`, příkaz přeskoč):
+`Ověřovací příkazy` (stojí-li u oblasti `—`, příkaz přeskoč). V Unity Editoru
+kompiluj a testuj podle `shared/unity-editor.md`; na kompilaci a na soubor s výsledky
+testů čekáš voláním v popředí, které ten soubor předepisuje — jiné čekání ani hlídač
+na pozadí nespouštěj:
 
 - všechno prošlo → krok 8;
 - selže kvůli tvé změně → oprav a spusť znovu; nedaří-li se, PR neotvírej a eskaluj;
@@ -245,8 +256,9 @@ výstupu a skonči kolo; zůstáváš k dispozici pro krok 9.
 
 ### 9. Čekej na signál a zapracuj ho
 
-Signál přijde zprávou — v milestone běhu od orchestrátora, samostatně od člověka. Sám nic
-nehlídej a nečekej ve smyčce. Číslo PR, větev, základ i konfiguraci máš z kroků 1–8;
+Signál přijde zprávou — v milestone běhu od orchestrátora, samostatně od člověka. Na
+signál nic nehlídej a nečekej ve smyčce; před koncem kola ukonči vše, co jsi pustil
+na pozadí. Číslo PR, větev, základ i konfiguraci máš z kroků 1–8;
 znovu je čti, jen když z kontextu vypadly.
 
 | Signál | Co uděláš |
@@ -317,7 +329,7 @@ PR: #<číslo>
 Issue: #<číslo> — <název>
 Větev: <type>/<popis>, základ <základní větev>
 Kritéria: <kolik> z <kolik> kryje test, <kolik> ověří člověk
-Ověření: <příkaz> a testy z mapy — prošlo
+Ověření: <příkaz> a testy z mapy — prošlo [v Unity Editoru: kompilace ověřena reflexí; <řádek RUN: z výsledků testů doslova>]
 Brána: <potvrdí orchestrátor | potvrdí CI | spustila jen session>
 Odkaz: <url PR>
 Poznámky: <co jsi vědomě neudělal a proč; vynech, není-li co dodat>
