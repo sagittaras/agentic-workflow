@@ -198,7 +198,7 @@ přetvaruje do klíčů REST (viz tabulka).
 | `issue-comment.sh` | `<number> --body-file F\|-` |
 | `milestone-list.sh` | `[--state open\|closed\|all]` — ploché JSON pole; `open_issues` a `closed_issues` počítají jen issues, bez PR |
 | `milestone-create.sh` | `--title T [--description D]` |
-| `milestone-update.sh` | `<number> --state closed` — `open_issues` a `closed_issues` ve výstupu jsou REST počty včetně PR, ke kontrole výpisu issues se nehodí |
+| `milestone-update.sh` | `<number> --state closed` — `open_issues` a `closed_issues` počítají jen issues, bez PR, jako u `milestone-list.sh` |
 | `label-list.sh` | — |
 | `label-create.sh` | `--name N --color C [--description D]` |
 | `pr-create.sh` | `--base B --head H --title T --body-file F\|-` |

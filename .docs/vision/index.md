@@ -119,5 +119,5 @@ každém spuštění skillu:
 - [Dopad na existující skilly](skill-impact.md) — který skill se kterým
   principem mění a jak; samostatná tabulka pro 1.7, úpravy mechaniky po nálezech
   prvního ostrého běhu milestonu, skill `review-run` pro rozbor dalších běhů,
-  přechod na subagenty a párovou session (2.11) a výčet skillů, kterých se
-  vize netýká.
+  přechod na subagenty a párovou session (2.11), sériové oblasti, úpravy po
+  prvním sériovém běhu v Unity a výčet skillů, kterých se vize netýká.

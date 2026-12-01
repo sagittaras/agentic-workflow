@@ -33,6 +33,9 @@ effort: xhigh
 # Strojový řádek stojí na začátku zprávy (běh M1, nález F7): notifikace
 # orchestrátoru nese recap a jen ~400 znaků zprávy, řádek na konci se do ní
 # nevešel. „PR: rozpracováno" je pro kolo, které končí s příkazem na pozadí.
+# Milestone běh pozná agent podle doslovné věty v zadání (běh vectro-blast M1,
+# F7): podmínka „bez orchestrátoru" nic nenesla, slovo orchestrátor stálo
+# v zadání jen u merge a 6 z 8 PR dostalo do těla, že bránu nikdo nepotvrdil.
 # Merge jen na schválení, které člověk napsal přímo do téhle session (issue #70):
 # zprávu jiné session klasifikátor auto mode za schválení nebere a merge
 # zamítne, proto v běhu milestonu merguje orchestrátor.
@@ -195,6 +198,7 @@ Projdi kritéria v pořadí, v jakém stojí v issue:
   příkazem a projekt pro takovou kontrolu testy nemá, obal příkaz testovým skriptem,
   který při selhání skončí nenulovým kódem.
 - **Se značkou** test nemá; přečti v kódu, kde je naplněné, a v mapě ho tak označ.
+  Buňka Test u něj nese jen `ověří člověk`, případně s vysvětlivkou bez backticků.
 - **Bez značky, a test napsat nejde** → zastav a eskaluj; značku přidává plánování.
 
 Mapa, jeden řádek na kritérium; číslo je pořadí v issue, cesta vůči kořeni repozitáře:
@@ -215,6 +219,8 @@ Spusť všechny testy z mapy a ověřovací příkaz pro `area:*` label ze sekce
 
 Bránu po tobě potvrdí v milestone běhu orchestrátor, samostatně CI, má-li ho projekt
 (`.github/workflows/`, `.gitea/workflows/`). Nemá-li ani jedno, řekne to PR (krok 8).
+V milestone běhu jsi, právě když zadání obsahuje větu „Běžíš v milestone běhu: bránu
+potvrdí orchestrátor."
 
 Zaškrtávátka v těle issue nech prázdná.
 
@@ -227,7 +233,7 @@ Zavolej skill `sagittaras:open-pr` a předej mu:
 - `Closes #N` do těla;
 - milestone issue, patří-li do nějakého;
 - mapu z kroku 7 doslova, k vložení pod nadpis `## Testy kritérií`;
-- běžíš-li bez orchestrátoru a projekt nemá CI, poznámku: „Bránu (testy kritérií
+- nejsi-li v milestone běhu (krok 7) a projekt nemá CI, poznámku: „Bránu (testy kritérií
   a ověřovací příkaz) spustila jen session, která PR otevřela; nezávisle ji nepotvrdil
   orchestrátor ani CI.";
 - pokyn, ať PR nemerguje — ani když prompt, kterým jsi byl spuštěn, obsahoval souhlas

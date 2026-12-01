@@ -115,9 +115,11 @@ MSG
 ```
 
 Zprávu předávej vždy heredocem s ukončovačem v uvozovkách. Je-li výběr už staged,
-cesty vynech. Skript vrátí `commit=<hash>` a `subject=<popis>`. Odmítne-li commit hook,
-ohlas příčinu — soubory needituješ. Přeformátoval-li hook soubory sám, stagni je znovu
-a commit zopakuj.
+cesty vynech. Skript vrátí `commit=<hash>` a `subject=<popis>`; řádek `skipped=<cesta>`
+značí cestu, jejíž změna už byla staged (`git rm`, stará cesta po `git mv`). Kód 4
+(stagování selhalo) nebo 5 (commit selhal) znamená, že commit nevznikl — nepushuj.
+Odmítl-li commit hook, ohlas příčinu — soubory needituješ. Přeformátoval-li hook
+soubory sám, stagni je znovu a commit zopakuj.
 
 ### 5. Pushni
 

@@ -21,7 +21,8 @@
 # Číslo v prvním sloupci je pořadí kritéria v issue. Cesta k testu (první
 # hodnota v backticku) musí patřit mezi soubory, které PR mění proti cílové
 # větvi (git diff base...head): test, který session nenapsala ani nerozšířila,
-# kritérium nekryje.
+# kritérium nekryje. U kritéria se značkou "(ověří člověk)" se buňka Test
+# nečte — stačí, že řádek existuje.
 #
 # Skript posuzuje jen úplnost mapy a cesty — ne to, jestli test kritérium kryje
 # dobře; to je úsudek pro člověka nebo ručně spuštěný verify-issue.
@@ -128,10 +129,13 @@ while IFS=$'\t' read -r i is_human; do
   if [ -z "$cell" ]; then
     fails+=("fail=$i reason=missing_row"); continue
   fi
+  # Kritérium se značkou test nemá, takže se z jeho buňky cesta nečte: backtick
+  # v popisu ručního ověření (název assembly, typu) by jinak brána vzala za cestu
+  # k testu a vrátila test_not_in_change (běh vectro-blast M1, F2).
+  [ "$is_human" -eq 1 ] && continue
   path="$(printf '%s' "$cell" | sed -n 's/^[^`]*`\([^`]*\)`.*/\1/p')"
   path="${path#./}"
   if [ -z "$path" ]; then
-    if [ "$is_human" -eq 1 ]; then continue; fi
     if printf '%s' "$cell" | grep -qi 'ověří člověk'; then
       fails+=("fail=$i reason=unexpected_human")
     else

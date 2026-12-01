@@ -8,7 +8,10 @@
 # ne jeho název. Zavření milestonu neuzavírá jeho issues; skript nic
 # takového nedělá a ani se na to neptá.
 #
-# Výstup: number=, state=, url=, open_issues=, closed_issues=.
+# Výstup: number=, state=, url=, open_issues=, closed_issues=. Počty jsou jen za
+# issues, přes GraphQL jako v milestone-list.sh: REST je počítá i s pull requesty
+# a po zavření milestonu v běhu vectro-blast M1 hlásil closed_issues=17 místo 8
+# (nález F9).
 #
 # Návratové kódy: 0 = upraveno, 2 = chybný argument, 7 = gh chybí nebo není
 # přihlášené. Nenulový kód od gh propadá ven beze změny.
@@ -40,4 +43,16 @@ esac
 gh_require
 
 gh api --method PATCH "repos/$repo/milestones/$number" -f "state=$state" \
-  --jq '"number=\(.number)\nstate=\(.state)\nurl=\(.html_url)\nopen_issues=\(.open_issues)\nclosed_issues=\(.closed_issues)"'
+  --jq '"number=\(.number)\nstate=\(.state)\nurl=\(.html_url)"'
+
+query='query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    milestone(number: $number) {
+      openIssues: issues(states: [OPEN]) { totalCount }
+      closedIssues: issues(states: [CLOSED]) { totalCount }
+    }
+  }
+}'
+gh api graphql -f owner="${repo%%/*}" -f name="${repo#*/}" -F number="$number" \
+  -f query="$query" \
+  --jq '.data.repository.milestone | "open_issues=\(.openIssues.totalCount)\nclosed_issues=\(.closedIssues.totalCount)"'
